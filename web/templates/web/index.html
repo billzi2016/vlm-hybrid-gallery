@@ -22,19 +22,41 @@
     <div class="tab-pane fade show active" id="gallery-pane" role="tabpanel" aria-labelledby="gallery-tab">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="section-title mb-0">全部图片</h2>
-        <span class="text-secondary small">首屏已加载 {{ photo_count }} 张</span>
+        <span class="text-secondary small">第 {{ current_page }} / {{ total_pages }} 页，当前显示 {{ start_index }} - {{ end_index }} / {{ total_items }} 张</span>
       </div>
-      <div id="galleryGrid" class="row g-4">
+      <div id="galleryGrid" class="gallery-grid">
         {% for item in photos %}
-          <div class="col-12 col-md-6 col-xl-4">
+          <div class="gallery-grid-item">
             {% include "web/components/photo_card.html" with item=item %}
           </div>
         {% empty %}
-          <div class="col-12">
+          <div class="gallery-grid-empty">
             <div class="empty-panel">当前还没有可展示的图片索引。</div>
           </div>
         {% endfor %}
       </div>
+
+      <nav class="gallery-pagination-wrap mt-4" aria-label="全部图片分页">
+        <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
+          <li class="page-item {% if not has_previous %}disabled{% endif %}">
+            <a class="page-link" href="{% if has_previous %}?page={{ previous_page }}{% else %}#{% endif %}" {% if not has_previous %}tabindex="-1" aria-disabled="true"{% endif %}>
+              上一页
+            </a>
+          </li>
+
+          {% for page_number in page_numbers %}
+            <li class="page-item {% if page_number == current_page %}active{% endif %}">
+              <a class="page-link" href="?page={{ page_number }}">{{ page_number }}</a>
+            </li>
+          {% endfor %}
+
+          <li class="page-item {% if not has_next %}disabled{% endif %}">
+            <a class="page-link" href="{% if has_next %}?page={{ next_page }}{% else %}#{% endif %}" {% if not has_next %}tabindex="-1" aria-disabled="true"{% endif %}>
+              下一页
+            </a>
+          </li>
+        </ul>
+      </nav>
     </div>
 
     <div class="tab-pane fade" id="search-pane" role="tabpanel" aria-labelledby="search-tab">

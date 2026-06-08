@@ -18,11 +18,28 @@ def index(request):
     首屏先带一批图片卡片，避免页面进来完全空白。
     搜索和索引构建交互交给前端 JS 调 API 完成。
     """
-    photos = photo_service.list_photos(limit=24)
+    page_limit = 100
+    try:
+        page = int(request.GET.get("page", "1"))
+    except ValueError:
+        page = 1
+
+    pagination = photo_service.paginate_photos(page=page, page_size=page_limit)
     context = {
         "page_title": "智能相册",
-        "photos": photos,
-        "photo_count": len(photos),
+        "photos": pagination["items"],
+        "photo_count": len(pagination["items"]),
+        "page_limit": page_limit,
+        "current_page": pagination["current_page"],
+        "total_pages": pagination["total_pages"],
+        "total_items": pagination["total_items"],
+        "page_numbers": pagination["page_numbers"],
+        "has_previous": pagination["has_previous"],
+        "has_next": pagination["has_next"],
+        "previous_page": pagination["previous_page"],
+        "next_page": pagination["next_page"],
+        "start_index": pagination["start_index"],
+        "end_index": pagination["end_index"],
     }
     return render(request, "web/index.html", context)
 

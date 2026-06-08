@@ -1,3 +1,33 @@
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.gallery-grid-item,
+.gallery-grid-empty {
+  min-width: 0;
+}
+
+.gallery-pagination-wrap .pagination {
+  --bs-pagination-bg: rgba(255, 255, 255, 0.86);
+  --bs-pagination-border-color: rgba(29, 29, 27, 0.08);
+  --bs-pagination-color: #4f4841;
+  --bs-pagination-hover-color: #1d1d1b;
+  --bs-pagination-hover-bg: rgba(197, 106, 45, 0.12);
+  --bs-pagination-hover-border-color: rgba(197, 106, 45, 0.28);
+  --bs-pagination-active-bg: #1d1d1b;
+  --bs-pagination-active-border-color: #1d1d1b;
+}
+
+.gallery-pagination-wrap .page-link {
+  border-radius: 14px;
+  min-width: 3.15rem;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(52, 43, 34, 0.05);
+}
+
 .photo-card {
   cursor: pointer;
   overflow: hidden;
@@ -48,4 +78,17 @@
   font-size: 0.75rem;
   background: rgba(197, 106, 45, 0.14);
   color: #8e4717;
+}
+
+@media (min-width: 1680px) {
+  .gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .gallery-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
 }
