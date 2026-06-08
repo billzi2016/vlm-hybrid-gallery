@@ -25,7 +25,7 @@ class IndexTaskCreateRequest(Schema):
     limit: Optional[int] = None
 
 
-api = NinjaAPI(title="Smart Album API", version="1.0.0", csrf=False)
+api = NinjaAPI(title="Smart Album API", version="1.0.0")
 
 
 @api.get("photos")
