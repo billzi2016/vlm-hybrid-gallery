@@ -5,14 +5,55 @@ summary 和 OCR 文本，然后回写到主 JSON 索引。
 """
 
 import json
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 from tqdm import tqdm
 
-from storage_json import build_item_lookups, load_index, next_item_id, save_index, upsert_item
-from utils import encode_image_base64, get_image_metadata, list_image_files, parse_json_content, sha256_text
+from storage_json import (
+    build_item_lookups,
+    load_index,
+    next_item_id,
+    save_index,
+    upsert_item,
+)
+from utils import (
+    encode_image_base64,
+    get_image_metadata,
+    list_image_files,
+    parse_json_content,
+    sha256_text,
+)
+
+
+def _build_progress_payload(
+    status: str,
+    current: int,
+    total: int,
+    start_time: float,
+    message: str = "",
+) -> dict:
+    progress = int((current / total) * 100) if total else 100
+    eta_seconds = None
+    eta_text = None
+    if current > 0 and total > current:
+        elapsed = max(time.time() - start_time, 0.001)
+        rate = current / elapsed
+        if rate > 0:
+            eta_seconds = max(int((total - current) / rate), 0)
+            minutes, seconds = divmod(eta_seconds, 60)
+            eta_text = f"{minutes:02d}:{seconds:02d}"
+    return {
+        "status": status,
+        "progress": progress,
+        "current": current,
+        "total": total,
+        "eta_seconds": eta_seconds,
+        "eta_text": eta_text,
+        "message": message,
+    }
 
 
 def build_prompt() -> str:
@@ -46,7 +87,9 @@ def call_ollama_caption(config: dict, image_path: Path) -> dict:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=int(config["caption_timeout_seconds"])) as response:
+    with urllib.request.urlopen(
+        request, timeout=int(config["caption_timeout_seconds"])
+    ) as response:
         response_json = json.loads(response.read().decode("utf-8"))
 
     content = response_json.get("message", {}).get("content", "").strip()
@@ -55,7 +98,13 @@ def call_ollama_caption(config: dict, image_path: Path) -> dict:
     return parse_json_content(content)
 
 
-def build_item(config: dict, image_path: Path, metadata: dict, existing_item: dict | None, caption: dict | None) -> dict:
+def build_item(
+    config: dict,
+    image_path: Path,
+    metadata: dict,
+    existing_item: dict | None,
+    caption: dict | None,
+) -> dict:
     # 统一把图片物理信息、语义信息、向量定位信息收束成一个 item 结构。
     # 无论是首次生成、增量更新还是失败回写，最终都收敛到同一个 item 结构，后续模块就不用分支判断来源。
     repo_root = Path(config["_repo_root"])
@@ -97,7 +146,12 @@ def build_item(config: dict, image_path: Path, metadata: dict, existing_item: di
     }
 
 
-def scan_and_caption(config: dict, force: bool = False, limit: int | None = None) -> dict:
+def scan_and_caption(
+    config: dict,
+    force: bool = False,
+    limit: int | None = None,
+    progress_callback=None,
+) -> dict:
     # 这是第一阶段主流程：只对新增、变更或缺字段的图片调用 VLM，避免重复花时间。
     photos_dir = Path(config["photos_dir"])
     index_path = Path(config["json_index_path"])
@@ -113,12 +167,15 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
     image_paths = list_image_files(photos_dir)
     if limit is not None:
         image_paths = image_paths[:limit]
+    start_time = time.time()
 
     # 先做一轮轻量预扫描，把“不需要重新跑模型”的图片直接统计进已完成进度。
     # 这样进度条会从真实完成位置起步，而不是每次都从 0 开始看起来像重跑全量。
     for image_path in image_paths:
         metadata = get_image_metadata(image_path)
-        relative_path = image_path.resolve().relative_to(Path(config["_repo_root"])).as_posix()
+        relative_path = (
+            image_path.resolve().relative_to(Path(config["_repo_root"])).as_posix()
+        )
         existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
 
         should_generate = (
@@ -149,7 +206,20 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
     if index_dirty:
         save_index(index_path, index_data)
 
-    with tqdm(total=len(image_paths), initial=skipped, desc="scan", unit="image") as progress:
+    if progress_callback is not None:
+        progress_callback(
+            _build_progress_payload(
+                status="running",
+                current=skipped,
+                total=len(image_paths),
+                start_time=start_time,
+                message="预扫描完成。",
+            )
+        )
+
+    with tqdm(
+        total=len(image_paths), initial=skipped, desc="scan", unit="image"
+    ) as progress:
         if not pending_images:
             progress.set_postfix_str("all-up-to-date")
 
@@ -182,6 +252,27 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
                 save_index(index_path, index_data)
             finally:
                 progress.update(1)
+                if progress_callback is not None:
+                    progress_callback(
+                        _build_progress_payload(
+                            status="running",
+                            current=progress.n,
+                            total=len(image_paths),
+                            start_time=start_time,
+                            message=image_path.name,
+                        )
+                    )
+
+    if progress_callback is not None:
+        progress_callback(
+            _build_progress_payload(
+                status="done",
+                current=len(image_paths),
+                total=len(image_paths),
+                start_time=start_time,
+                message="扫描阶段完成。",
+            )
+        )
 
     return {
         "processed": processed,

@@ -5,6 +5,7 @@
 """
 
 import json
+import time
 from pathlib import Path
 
 import faiss
@@ -15,7 +16,45 @@ from storage_json import build_item_lookups, load_index, save_index
 from utils import ensure_parent_dir
 
 
-def build_faiss_index(config: dict) -> dict:
+def _format_eta(seconds: int | None) -> str | None:
+    if seconds is None:
+        return None
+    minutes, seconds = divmod(max(int(seconds), 0), 60)
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+def _emit_progress(
+    progress_callback,
+    *,
+    status: str,
+    current: int,
+    total: int,
+    message: str,
+    start_time: float,
+) -> None:
+    if progress_callback is None:
+        return
+    progress = int((current / total) * 100) if total else 100
+    eta_seconds = None
+    if current > 0 and total > current:
+        elapsed = max(time.time() - start_time, 0.001)
+        rate = current / elapsed
+        if rate > 0:
+            eta_seconds = max(int((total - current) / rate), 0)
+    progress_callback(
+        {
+            "status": status,
+            "progress": progress,
+            "current": current,
+            "total": total,
+            "eta_seconds": eta_seconds,
+            "eta_text": _format_eta(eta_seconds),
+            "message": message,
+        }
+    )
+
+
+def build_faiss_index(config: dict, progress_callback=None) -> dict:
     # 第一版优先用 FlatIP，换取实现简单和结果稳定；规模上来后再升级索引结构。
     # 这里刻意不先做 IVF / HNSW，是因为当前图片规模还小，先保证正确性和可解释性更重要。
     h5_path = Path(config["h5_embeddings_path"])
@@ -28,6 +67,16 @@ def build_faiss_index(config: dict) -> dict:
     rows = load_embeddings_h5(h5_path)
     if not rows:
         raise ValueError("没有可用的 embedding 数据，无法构建 FAISS 索引。")
+    start_time = time.time()
+    total_steps = 3
+    _emit_progress(
+        progress_callback,
+        status="running",
+        current=0,
+        total=total_steps,
+        message="开始读取 embedding 数据。",
+        start_time=start_time,
+    )
 
     embeddings = np.asarray([row["embedding"] for row in rows], dtype="float32")
     # 先做 L2 normalize，再用内积近似余弦相似度，便于后续分数解释保持一致。
@@ -38,9 +87,25 @@ def build_faiss_index(config: dict) -> dict:
     index = faiss.IndexIDMap2(faiss.IndexFlatIP(dimension))
     ids = np.asarray(list(range(len(rows))), dtype="int64")
     index.add_with_ids(embeddings, ids)
+    _emit_progress(
+        progress_callback,
+        status="running",
+        current=1,
+        total=total_steps,
+        message="向量归一化并写入内存索引。",
+        start_time=start_time,
+    )
 
     ensure_parent_dir(faiss_path)
     faiss.write_index(index, str(faiss_path))
+    _emit_progress(
+        progress_callback,
+        status="running",
+        current=2,
+        total=total_steps,
+        message="FAISS 索引已写盘。",
+        start_time=start_time,
+    )
 
     id_map = []
     for row_index, row in enumerate(rows):
@@ -61,7 +126,17 @@ def build_faiss_index(config: dict) -> dict:
         )
 
     ensure_parent_dir(id_map_path)
-    id_map_path.write_text(json.dumps(id_map, ensure_ascii=False, indent=2), encoding="utf-8")
+    id_map_path.write_text(
+        json.dumps(id_map, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     save_index(index_path, index_data)
+    _emit_progress(
+        progress_callback,
+        status="done",
+        current=3,
+        total=total_steps,
+        message="FAISS 阶段完成。",
+        start_time=start_time,
+    )
 
     return {"index_size": int(index.ntotal), "dimension": int(dimension)}

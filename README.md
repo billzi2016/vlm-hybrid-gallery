@@ -22,7 +22,7 @@
 ├── photos/
 ├── data/
 ├── ai-engine/
-├── config/
+├── django_config_proj/
 ├── web/
 ├── django_prd.md
 └── django_project_tree.md
@@ -40,7 +40,7 @@
   - AI 引擎目录
 - `test/unittest/`
   - Django/Web 层单元测试目录
-- `config/`
+- `django_config_proj/`
   - Django 项目配置
 - `web/`
   - Django app
@@ -175,11 +175,9 @@ AI 引擎子目录说明在：
 
 建议后续按这个顺序推进：
 
-1. 在根目录创建 Django 工程
-2. 创建 `web` app
-3. 接入 Bootstrap 5
-4. 做 `全部图片` 页面
-5. 做 `AI 智能搜索` 页面
-6. 做 `构建索引` 按钮和三段进度条
-7. 加上右上角 `Ollama Health`
-8. 用 Django Ninja 接通 API
+1. 完善 `django_config_proj/` 和 `web/` 的页面骨架
+2. 把 `ai-engine` 的进度回调完整接到 Django 任务状态
+3. 完善 `全部图片` 页面分页与加载策略
+4. 完善 `AI 智能搜索` 页面结果细节和无结果提示
+5. 继续补 Django/Web 层 unittest
+6. 运行并联调 `Ollama Health`、搜索、构建索引三条链路

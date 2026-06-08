@@ -1,0 +1,32 @@
+<article
+  class="photo-card h-100"
+  data-photo-preview="1"
+  data-image-url="{{ item.image_url }}"
+  data-file-name="{{ item.file_name }}"
+  data-relative-path="{{ item.relative_path }}"
+  data-file-size="{{ item.file_size }}"
+  data-width="{{ item.width }}"
+  data-height="{{ item.height }}"
+  data-mtime="{{ item.mtime }}"
+  data-sha256="{{ item.sha256 }}"
+  data-summary="{{ item.summary }}"
+  data-description="{{ item.description }}"
+  data-ocr-text="{{ item.ocr_text }}"
+  data-status="{{ item.status }}"
+  data-bs-toggle="modal"
+  data-bs-target="#photoPreviewModal"
+>
+  <div class="photo-frame">
+    <img src="{{ item.image_url }}" alt="{{ item.file_name }}" loading="lazy">
+  </div>
+  <div class="photo-card-body">
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+      <h3 class="photo-card-title">{{ item.file_name }}</h3>
+      <span class="badge text-bg-light">{{ item.status }}</span>
+    </div>
+    <p class="photo-card-summary">{{ item.summary|default:"暂无摘要" }}</p>
+    {% if item.ocr_text %}
+      <div class="ocr-chip">OCR</div>
+    {% endif %}
+  </div>
+</article>

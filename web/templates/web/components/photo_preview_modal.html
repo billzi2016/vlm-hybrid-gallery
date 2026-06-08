@@ -1,0 +1,48 @@
+<div class="modal fade" id="photoPreviewModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content photo-modal">
+      <div class="modal-header border-0 pb-0">
+        <div>
+          <p id="modalRelativePath" class="small text-secondary mb-1"></p>
+          <h2 id="modalFileName" class="modal-title fs-4"></h2>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-4">
+          <div class="col-12 col-lg-7">
+            <div class="modal-image-wrap">
+              <img id="modalImage" src="" alt="" class="img-fluid rounded-4">
+            </div>
+          </div>
+          <div class="col-12 col-lg-5">
+            <div class="detail-panel">
+              <div class="detail-block">
+                <h3>元信息</h3>
+                <dl class="detail-list">
+                  <dt>状态</dt><dd id="modalStatus"></dd>
+                  <dt>文件大小</dt><dd id="modalFileSize"></dd>
+                  <dt>宽高</dt><dd id="modalDimensions"></dd>
+                  <dt>mtime</dt><dd id="modalMtime"></dd>
+                  <dt>sha256</dt><dd id="modalSha256" class="hash-text"></dd>
+                </dl>
+              </div>
+              <div class="detail-block">
+                <h3>摘要</h3>
+                <p id="modalSummary" class="detail-text"></p>
+              </div>
+              <div class="detail-block">
+                <h3>描述</h3>
+                <p id="modalDescription" class="detail-text"></p>
+              </div>
+              <div class="detail-block">
+                <h3>OCR</h3>
+                <p id="modalOcrText" class="detail-text"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

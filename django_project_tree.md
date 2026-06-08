@@ -23,7 +23,7 @@
 │   ├── config.yaml
 │   ├── src/
 │   └── test/
-├── config/
+├── django_config_proj/
 │   ├── __init__.py
 │   ├── settings.py
 │   ├── urls.py
@@ -75,7 +75,7 @@
   - Django 管理入口
 - `test/unittest/`
   - Django/Web 层单元测试目录
-- `config/`
+- `django_config_proj/`
   - Django 项目配置
 - `web/`
   - 业务 app

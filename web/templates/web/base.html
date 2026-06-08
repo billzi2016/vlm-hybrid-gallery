@@ -1,0 +1,46 @@
+{% load static django_bootstrap5 %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title|default:"智能相册" }}</title>
+  {% bootstrap_css %}
+  <link rel="stylesheet" href="{% static 'web/css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'web/css/gallery.css' %}">
+  <link rel="stylesheet" href="{% static 'web/css/search.css' %}">
+</head>
+<body data-api-root="/api/">
+  <div class="app-shell">
+    <header class="container py-4">
+      <div class="hero-panel">
+        <div>
+          <p class="eyebrow mb-2">Smart Album</p>
+          <h1 class="display-6 mb-2">{{ page_title|default:"智能相册" }}</h1>
+          <p class="text-secondary mb-0">用 Django、Ninja 和 ai-engine 把本地图片库包装成可搜索的智能相册。</p>
+        </div>
+        <div class="hero-actions">
+          <div class="health-badge-wrap text-end">
+            <div class="small text-secondary mb-1">Ollama Health</div>
+            <span id="ollamaHealthBadge" class="badge text-bg-secondary">checking</span>
+          </div>
+          <button id="buildIndexButton" class="btn btn-warning btn-lg">构建索引</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container pb-5">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% include "web/components/photo_preview_modal.html" %}
+
+  {% bootstrap_javascript %}
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <script src="{% static 'web/js/gallery.js' %}"></script>
+  <script src="{% static 'web/js/modal.js' %}"></script>
+  <script src="{% static 'web/js/search.js' %}"></script>
+  <script src="{% static 'web/js/index_build.js' %}"></script>
+</body>
+</html>
