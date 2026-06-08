@@ -14,6 +14,38 @@ function updateHealthBadge(payload) {
   badge.classList.add("text-bg-secondary");
 }
 
+function parseStepMessage(message) {
+  const text = String(message || "等待开始").trim();
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const pairs = tokens
+    .map((token) => {
+      const match = token.match(/^([a-zA-Z_]+)=(.+)$/);
+      if (!match) return null;
+      return { key: match[1], value: match[2] };
+    })
+    .filter(Boolean);
+
+  return {
+    text,
+    pairs,
+    isStructured: Boolean(pairs.length) && pairs.length === tokens.length,
+  };
+}
+
+function renderStepMessage(message) {
+  const parsed = parseStepMessage(message);
+  if (!parsed.isStructured) {
+    return `<span class="step-message-text">${window.smartAlbum.escapeHtml(parsed.text)}</span>`;
+  }
+
+  return parsed.pairs.map(({ key, value }) => `
+    <span class="step-message-pill">
+      <span class="step-message-pill-key">${window.smartAlbum.escapeHtml(key)}</span>
+      <span class="step-message-pill-value">${window.smartAlbum.escapeHtml(value)}</span>
+    </span>
+  `).join("");
+}
+
 function updateStep(step) {
   const bar = document.getElementById(`step-${step.key}-bar`);
   const status = document.getElementById(`step-${step.key}-status`);
@@ -26,9 +58,10 @@ function updateStep(step) {
   bar.style.width = `${progress}%`;
   bar.textContent = `${progress}%`;
   status.textContent = step.status || "pending";
+  status.className = "step-status-pill";
   count.textContent = `${step.current || 0} / ${step.total || 0}`;
   eta.textContent = `ETA ${step.eta_text || "--:--"}`;
-  message.textContent = step.message || "等待开始";
+  message.innerHTML = renderStepMessage(step.message);
 }
 
 async function pollTask(taskId) {

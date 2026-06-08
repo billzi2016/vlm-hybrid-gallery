@@ -12,16 +12,16 @@
       <div class="step-card">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong>扫描图片</strong>
-          <span id="step-scan-status" class="badge text-bg-light">pending</span>
+          <span id="step-scan-status" class="step-status-pill">pending</span>
         </div>
         <div class="progress mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100">
           <div id="step-scan-bar" class="progress-bar" style="width: 0%">0%</div>
         </div>
-        <div class="small text-secondary d-flex justify-content-between">
-          <span id="step-scan-count">0 / 0</span>
-          <span id="step-scan-eta">ETA --:--</span>
+        <div class="step-meta-row">
+          <span id="step-scan-count" class="step-meta-pill">0 / 0</span>
+          <span id="step-scan-eta" class="step-meta-pill">ETA --:--</span>
         </div>
-        <p id="step-scan-message" class="small text-secondary mt-2 mb-0">等待开始</p>
+        <div id="step-scan-message" class="step-message mt-2">等待开始</div>
       </div>
     </div>
 
@@ -29,16 +29,16 @@
       <div class="step-card">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong>生成 embedding</strong>
-          <span id="step-embed-status" class="badge text-bg-light">pending</span>
+          <span id="step-embed-status" class="step-status-pill">pending</span>
         </div>
         <div class="progress mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100">
           <div id="step-embed-bar" class="progress-bar" style="width: 0%">0%</div>
         </div>
-        <div class="small text-secondary d-flex justify-content-between">
-          <span id="step-embed-count">0 / 0</span>
-          <span id="step-embed-eta">ETA --:--</span>
+        <div class="step-meta-row">
+          <span id="step-embed-count" class="step-meta-pill">0 / 0</span>
+          <span id="step-embed-eta" class="step-meta-pill">ETA --:--</span>
         </div>
-        <p id="step-embed-message" class="small text-secondary mt-2 mb-0">等待开始</p>
+        <div id="step-embed-message" class="step-message mt-2">等待开始</div>
       </div>
     </div>
 
@@ -46,16 +46,16 @@
       <div class="step-card">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <strong>构建 FAISS 索引</strong>
-          <span id="step-index-status" class="badge text-bg-light">pending</span>
+          <span id="step-index-status" class="step-status-pill">pending</span>
         </div>
         <div class="progress mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100">
           <div id="step-index-bar" class="progress-bar" style="width: 0%">0%</div>
         </div>
-        <div class="small text-secondary d-flex justify-content-between">
-          <span id="step-index-count">0 / 0</span>
-          <span id="step-index-eta">ETA --:--</span>
+        <div class="step-meta-row">
+          <span id="step-index-count" class="step-meta-pill">0 / 0</span>
+          <span id="step-index-eta" class="step-meta-pill">ETA --:--</span>
         </div>
-        <p id="step-index-message" class="small text-secondary mt-2 mb-0">等待开始</p>
+        <div id="step-index-message" class="step-message mt-2">等待开始</div>
       </div>
     </div>
   </div>

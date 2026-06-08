@@ -6,7 +6,7 @@
 
 import math
 
-from utils import clamp, keyword_overlap_score
+from utils import clamp, keyword_overlap_score, tokenize_text
 
 
 LOW_INFO_KEYWORDS = (
@@ -43,6 +43,16 @@ def infer_query_mode(query: str) -> str:
     return "photo"
 
 
+def is_short_query(query: str) -> bool:
+    # 像“东方”“泳装”“猫”这类短查询天然更泛，不适合沿用长句检索的严格截断逻辑。
+    # 这里把“token 很少”或“总长度很短”都视为短查询，后续放宽召回过滤。
+    tokens = tokenize_text(query)
+    normalized = query.strip()
+    if not normalized:
+        return False
+    return len(tokens) <= 2 or len(normalized) <= 4
+
+
 def estimate_quality_score(item: dict) -> float:
     # 质量分尽量只依赖预先可得特征，避免查询时再做重计算。
     # 这不是图像美学评分，而是“这张图适不适合被检索返回”的工程型质量分。
@@ -75,7 +85,9 @@ def find_elbow_index(scores: list[float]) -> int:
     return gaps.index(max_gap)
 
 
-def compute_dynamic_threshold(scores: list[float], base_threshold: float) -> float:
+def compute_dynamic_threshold(
+    scores: list[float], base_threshold: float, short_query: bool = False
+) -> float:
     # 阈值跟着本次召回分布走，查询很泛时收紧，查询很准时允许保留更多候选。
     # 这里同时参考：
     # 1. base_threshold：绝对下限
@@ -89,10 +101,17 @@ def compute_dynamic_threshold(scores: list[float], base_threshold: float) -> flo
     variance = sum((score - mean_score) ** 2 for score in scores) / len(scores)
     sigma = math.sqrt(variance)
     s1 = scores[0]
+    if short_query:
+        # 短查询更容易因为语义过泛而分数集中在一小段区间里，
+        # 如果还坚持原来的严格阈值，就会出现“明明有一些还可以的结果，但被全部清空”。
+        relaxed_base = max(base_threshold - 0.14, 0.20)
+        return max(relaxed_base, mean_score + 0.45 * sigma, s1 - 0.22)
     return max(base_threshold, mean_score + 0.8 * sigma, s1 - 0.12)
 
 
-def filter_candidates(candidates: list[dict], base_threshold: float) -> list[dict]:
+def filter_candidates(
+    query: str, candidates: list[dict], base_threshold: float, query_mode: str
+) -> list[dict]:
     # 先做一轮低成本过滤，尽早把低置信候选裁掉，后续重排只处理更小集合。
     # 这里允许直接返回空结果，因为“查不到明确匹配”比“返回一堆垃圾图”更可接受。
     if not candidates:
@@ -101,24 +120,39 @@ def filter_candidates(candidates: list[dict], base_threshold: float) -> list[dic
     scores = [candidate["embedding_score"] for candidate in candidates]
     s1 = scores[0]
     s2 = scores[1] if len(scores) > 1 else 0.0
+    short_query = is_short_query(query)
+    effective_base = max(base_threshold - 0.14, 0.20) if short_query else base_threshold
 
-    if s1 < base_threshold:
+    if s1 < effective_base:
         return []
-    if len(scores) > 1 and (s1 - s2) < 0.01 and s1 < base_threshold + 0.08:
+    if (
+        not short_query
+        and len(scores) > 1
+        and (s1 - s2) < 0.01
+        and s1 < base_threshold + 0.08
+    ):
         return []
 
     elbow_index = find_elbow_index(scores)
-    threshold = compute_dynamic_threshold(scores, base_threshold)
+    threshold = compute_dynamic_threshold(scores, base_threshold, short_query=short_query)
+    keep_until = elbow_index
+    if short_query:
+        # 短查询优先保留更宽的候选带，再交给后面的重排分数去排序，
+        # 否则像“东方”这种泛词在手肘法处就会被截得过短。
+        keep_until = max(elbow_index, min(len(candidates) - 1, 7))
 
     filtered = [
         candidate
         for idx, candidate in enumerate(candidates)
-        if idx <= elbow_index and candidate["embedding_score"] >= threshold
+        if idx <= keep_until and candidate["embedding_score"] >= threshold
     ]
     # 双重约束的意思是：
     # 1. 先用手肘法限制候选范围
     # 2. 再用动态阈值保证保留下来的每一项都不至于太弱
 
+    if short_query and not filtered and s1 >= max(effective_base, 0.24):
+        # 对短查询再给一层保底，至少返回前几名给上层排序，而不是轻易直接空结果。
+        return candidates[: min(5, len(candidates))]
     if not filtered and s1 >= max(base_threshold, 0.60):
         # 如果第一名很强，但前面的双重规则一个都没留下，就退回保底策略保留第一名。
         return [candidates[0]]
@@ -171,7 +205,7 @@ def rerank_candidates(
 ) -> list[dict]:
     # 这里默认返回给上层的是最终可展示结果，因此在这一层完成过滤、打分和排序。
     query_mode = infer_query_mode(query)
-    filtered = filter_candidates(candidates, base_threshold)
+    filtered = filter_candidates(query, candidates, base_threshold, query_mode)
 
     reranked = []
     for candidate in filtered:
