@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from tqdm import tqdm
+
 from storage_json import build_item_lookups, load_index, next_item_id, save_index, upsert_item
 from utils import encode_image_base64, get_image_metadata, list_image_files, parse_json_content, sha256_text
 
@@ -55,6 +57,7 @@ def call_ollama_caption(config: dict, image_path: Path) -> dict:
 
 def build_item(config: dict, image_path: Path, metadata: dict, existing_item: dict | None, caption: dict | None) -> dict:
     # 统一把图片物理信息、语义信息、向量定位信息收束成一个 item 结构。
+    # 无论是首次生成、增量更新还是失败回写，最终都收敛到同一个 item 结构，后续模块就不用分支判断来源。
     project_root = Path(config["_project_root"])
     relative_path = image_path.resolve().relative_to(project_root).as_posix()
     item_id = existing_item["id"] if existing_item else None
@@ -109,44 +112,52 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
     if limit is not None:
         image_paths = image_paths[:limit]
 
-    for image_path in image_paths:
-        metadata = get_image_metadata(image_path)
-        relative_path = image_path.resolve().relative_to(Path(config["_project_root"])).as_posix()
-        existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
+    with tqdm(image_paths, desc="scan", unit="image") as progress:
+        for image_path in progress:
+            progress.set_postfix_str(image_path.name)
+            metadata = get_image_metadata(image_path)
+            relative_path = image_path.resolve().relative_to(Path(config["_project_root"])).as_posix()
+            existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
 
-        should_generate = (
-            force
-            or existing_item is None
-            or existing_item.get("sha256") != metadata["sha256"]
-            or not existing_item.get("description")
-            or not existing_item.get("summary")
-        )
+            should_generate = (
+                force
+                or existing_item is None
+                or existing_item.get("sha256") != metadata["sha256"]
+                or not existing_item.get("description")
+                or not existing_item.get("summary")
+            )
+            # 这里的增量判断不是只看路径：
+            # 1. 路径相同但 sha 变化，说明图片内容变了，必须重生成
+            # 2. sha 相同但路径变了，说明图片只是移动/重命名，可复用旧语义
+            # 3. 字段缺失时也要补跑，否则索引会长期处于不完整状态
 
-        caption = None
-        try:
-            if should_generate:
-                # 只有真正需要时才调用模型，这就是增量式设计的核心收益。
-                caption = call_ollama_caption(config, image_path)
-                processed += 1
-            else:
-                skipped += 1
+            caption = None
+            try:
+                if should_generate:
+                    # 只有真正需要时才调用模型，这就是增量式设计的核心收益。
+                    caption = call_ollama_caption(config, image_path)
+                    processed += 1
+                else:
+                    skipped += 1
 
-            item = build_item(config, image_path, metadata, existing_item, caption)
-            if not item["id"]:
-                item["id"] = next_item_id(index_data)
-            upsert_item(index_data, item)
-            save_index(index_path, index_data)
-            by_path[item["relative_path"]] = item
-            by_sha[item["sha256"]] = item
-        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            failed += 1
-            item = build_item(config, image_path, metadata, existing_item, None)
-            if not item["id"]:
-                item["id"] = next_item_id(index_data)
-            item["status"] = "failed"
-            item["error_message"] = str(exc)
-            upsert_item(index_data, item)
-            save_index(index_path, index_data)
+                item = build_item(config, image_path, metadata, existing_item, caption)
+                if not item["id"]:
+                    item["id"] = next_item_id(index_data)
+                upsert_item(index_data, item)
+                # 每张图处理后立即落盘，而不是等整批结束再写，是为了支持长流程中断恢复。
+                save_index(index_path, index_data)
+                by_path[item["relative_path"]] = item
+                by_sha[item["sha256"]] = item
+            except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+                failed += 1
+                item = build_item(config, image_path, metadata, existing_item, None)
+                if not item["id"]:
+                    item["id"] = next_item_id(index_data)
+                item["status"] = "failed"
+                item["error_message"] = str(exc)
+                upsert_item(index_data, item)
+                # 失败也要回写索引，否则下一次排查时看不到哪张图坏了、为什么坏。
+                save_index(index_path, index_data)
 
     return {
         "processed": processed,

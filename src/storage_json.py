@@ -11,6 +11,7 @@ from utils import ensure_parent_dir
 
 
 def default_index(config: dict) -> dict:
+    # JSON 是整个项目的主索引真源：图片级语义信息都先落这里，向量和 FAISS 只做加速层。
     return {
         "version": 1,
         "vlm_model": config["vlm_model"],
@@ -24,6 +25,7 @@ def load_index(path: Path, config: dict) -> dict:
     if not path.is_file():
         return default_index(config)
 
+    # 这里补默认字段，是为了兼容未来结构演进，避免旧 JSON 因缺字段直接报错。
     data = json.loads(path.read_text(encoding="utf-8"))
     data.setdefault("items", [])
     data.setdefault("version", 1)
@@ -34,6 +36,7 @@ def load_index(path: Path, config: dict) -> dict:
 
 def save_index(path: Path, index_data: dict) -> None:
     # 先写临时文件再替换，避免处理中断时把主索引写坏。
+    # 这个文件一旦写坏，后续 embedding / faiss / 查询都会失去主数据来源，所以必须保守处理。
     ensure_parent_dir(path)
     temp_path = path.with_suffix(path.suffix + ".tmp")
     temp_path.write_text(
@@ -59,6 +62,7 @@ def next_item_id(index_data: dict) -> str:
 
 def build_item_lookups(index_data: dict) -> tuple[dict, dict, dict]:
     # 查询、增量更新、去重都会频繁按路径或哈希查 item，提前建索引能降低复杂度。
+    # by_path 适合处理“同路径图片是否变化”，by_sha 适合处理“同内容图片是否被移动或重命名”。
     by_path = {}
     by_sha = {}
     by_id = {}

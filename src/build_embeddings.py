@@ -8,6 +8,8 @@ import json
 import urllib.request
 from pathlib import Path
 
+from tqdm import tqdm
+
 from storage_h5 import load_embeddings_h5, save_embeddings_h5
 from storage_json import load_index, save_index
 from utils import sha256_text
@@ -37,6 +39,7 @@ def call_ollama_embed(config: dict, texts: list[str]) -> list[list[float]]:
 
 def build_embeddings(config: dict, batch_size: int = 8) -> dict:
     # 通过 summary 哈希判断是否需要重算向量，这是第二层增量更新的关键。
+    # 第一层增量是“图片要不要重新做 caption”，第二层增量是“摘要没变时向量可直接复用”。
     index_path = Path(config["json_index_path"])
     h5_path = Path(config["h5_embeddings_path"])
 
@@ -56,6 +59,7 @@ def build_embeddings(config: dict, batch_size: int = 8) -> dict:
         existing_row = existing_by_id.get(item["id"])
         if existing_row is not None and old_summary_hash == new_summary_hash:
             # 摘要没变就直接复用旧向量，避免重复调用 embedding 模型。
+            # 这里按 item_id 复用，而不是按路径复用，是因为路径可能变化，但同一图片记录的身份不变。
             rows.append(
                 {
                     "item_id": item["id"],
@@ -68,27 +72,34 @@ def build_embeddings(config: dict, batch_size: int = 8) -> dict:
         else:
             pending_items.append(item)
         item["summary_sha256"] = new_summary_hash
+        # summary_sha256 始终跟着当前 summary 更新，后续任何摘要改动都会触发重新向量化。
 
-    for start in range(0, len(pending_items), batch_size):
-        # embedding 接口天然适合批处理，这里按小批次走，兼顾吞吐和失败范围控制。
-        batch_items = pending_items[start : start + batch_size]
-        batch_texts = [item["summary"] for item in batch_items]
-        batch_embeddings = call_ollama_embed(config, batch_texts)
-        for item, embedding in zip(batch_items, batch_embeddings):
-            rows.append(
-                {
-                    "item_id": item["id"],
-                    "relative_path": item["relative_path"],
-                    "sha256": item["sha256"],
-                    "embedding": embedding,
-                }
-            )
-            generated += 1
+    batch_starts = list(range(0, len(pending_items), batch_size))
+    with tqdm(batch_starts, desc="embed", unit="batch") as progress:
+        for start in progress:
+            # embedding 接口天然适合批处理，这里按小批次走，兼顾吞吐和失败范围控制。
+            batch_items = pending_items[start : start + batch_size]
+            if batch_items:
+                progress.set_postfix_str(f"{batch_items[0]['id']}..{batch_items[-1]['id']}")
+            batch_texts = [item["summary"] for item in batch_items]
+            batch_embeddings = call_ollama_embed(config, batch_texts)
+            for item, embedding in zip(batch_items, batch_embeddings):
+                rows.append(
+                    {
+                        "item_id": item["id"],
+                        "relative_path": item["relative_path"],
+                        "sha256": item["sha256"],
+                        "embedding": embedding,
+                    }
+                )
+                generated += 1
 
     rows.sort(key=lambda row: row["item_id"])
+    # H5 里的行顺序必须稳定，否则上一次记录的 embedding_row 会全部漂移，不利于调试和回表。
     item_by_id = {item["id"]: item for item in items}
     for row_index, row in enumerate(rows):
         item = item_by_id[row["item_id"]]
+        # embedding_row 是 JSON 到 H5 的“物理行定位”，它不是业务主键，但排查数据对应关系时很有用。
         item["embedding_row"] = row_index
 
     save_embeddings_h5(h5_path, rows)

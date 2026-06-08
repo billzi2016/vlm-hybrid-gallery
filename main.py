@@ -9,6 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from tqdm import tqdm
 
 ROOT_DIR = Path(__file__).resolve().parent
 SRC_DIR = ROOT_DIR / "src"
@@ -31,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to the project config file.",
     )
 
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(dest="command", required=False)
 
     scan_parser = subparsers.add_parser("scan", help="Scan photos and generate captions.")
     scan_parser.add_argument("--force", action="store_true", help="Regenerate captions for all images.")
@@ -69,31 +70,46 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     config = load_config(Path(args.config))
+    # 无参数直接执行全流程，目的是降低首次使用门槛，避免用户必须记住 pipeline 子命令。
+    command = args.command or "pipeline"
 
-    if args.command == "scan":
+    if command == "scan":
         result = scan_and_caption(config, force=args.force, limit=args.limit)
         print(result)
         return 0
 
-    if args.command == "embed":
+    if command == "embed":
         result = build_embeddings(config)
         print(result)
         return 0
 
-    if args.command == "index":
+    if command == "index":
         result = build_faiss_index(config)
         print(result)
         return 0
 
-    if args.command == "query":
+    if command == "query":
         result = query_album(config, query=args.text, top_k=args.top_k, top_n=args.top_n)
         print_query_result(result)
         return 0
 
-    if args.command == "pipeline":
-        scan_result = scan_and_caption(config, force=args.force, limit=args.limit)
-        embed_result = build_embeddings(config)
-        index_result = build_faiss_index(config)
+    if command == "pipeline":
+        # 无参数运行时默认走完整流水线，并用阶段级进度条提示当前执行位置。
+        steps = [
+            ("scan", lambda: scan_and_caption(config, force=getattr(args, "force", False), limit=getattr(args, "limit", None))),
+            ("embed", lambda: build_embeddings(config)),
+            ("index", lambda: build_faiss_index(config)),
+        ]
+        results = {}
+        with tqdm(total=len(steps), desc="pipeline", unit="step") as progress:
+            for step_name, step_fn in steps:
+                # set_postfix_str 用来实时标记当前阶段，否则总进度条只能看见数字，看不出卡在哪一段。
+                progress.set_postfix_str(step_name)
+                results[step_name] = step_fn()
+                progress.update(1)
+        scan_result = results["scan"]
+        embed_result = results["embed"]
+        index_result = results["index"]
         print({"scan": scan_result, "embed": embed_result, "index": index_result})
         return 0
 

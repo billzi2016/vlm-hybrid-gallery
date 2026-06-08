@@ -31,6 +31,7 @@ def query_album(config: dict, query: str, top_k: int | None = None, top_n: int |
 
     query_mode = infer_query_mode(query)
     # query/document 在 embedding 模型里并不对称，所以查询侧必须补 instruction 前缀。
+    # 这里先做 query intent 粗分类，是为了让“找药名/发票”这类请求和“找海边/找蛋糕”走不同提示词。
     instruction = (
         config["ocr_query_instruction"] if query_mode == "ocr" else config["photo_query_instruction"]
     )
@@ -55,6 +56,8 @@ def query_album(config: dict, query: str, top_k: int | None = None, top_n: int |
         candidates.append({"item": item, "embedding_score": float(score)})
 
     # FAISS 只负责粗召回，真正减少垃圾结果要靠后面的规则过滤与重排。
+    # 这里故意先收 top_k，再交给 rerank，而不是直接拿 top1：
+    # 因为相似度第一不一定就是最该展示的，尤其在 OCR 查询或重复图场景下更明显。
     results = rerank_candidates(
         query=query,
         candidates=candidates,

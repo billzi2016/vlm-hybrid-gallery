@@ -25,6 +25,7 @@ def infer_query_mode(query: str) -> str:
 
 def estimate_quality_score(item: dict) -> float:
     # 质量分尽量只依赖预先可得特征，避免查询时再做重计算。
+    # 这不是图像美学评分，而是“这张图适不适合被检索返回”的工程型质量分。
     width = max(int(item.get("width", 0)), 0)
     height = max(int(item.get("height", 0)), 0)
     file_size = max(int(item.get("file_size", 0)), 0)
@@ -45,6 +46,7 @@ def estimate_quality_score(item: dict) -> float:
 
 def find_elbow_index(scores: list[float]) -> int:
     # 用相邻分差找自然断点，避免只靠固定 cosine 阈值一刀切。
+    # 直觉上就是：如果前几名是一团，后面突然掉一截，那个掉落点就是“手肘”。
     if len(scores) <= 1:
         return max(len(scores) - 1, 0)
 
@@ -55,6 +57,11 @@ def find_elbow_index(scores: list[float]) -> int:
 
 def compute_dynamic_threshold(scores: list[float], base_threshold: float) -> float:
     # 阈值跟着本次召回分布走，查询很泛时收紧，查询很准时允许保留更多候选。
+    # 这里同时参考：
+    # 1. base_threshold：绝对下限
+    # 2. mean + sigma：当前召回整体质量
+    # 3. s1 - 0.12：相对第一名的保留带宽
+    # 三者取 max，本质是在防止“整体分数很差但又被相对差值骗过去”。
     if not scores:
         return base_threshold
 
@@ -67,6 +74,7 @@ def compute_dynamic_threshold(scores: list[float], base_threshold: float) -> flo
 
 def filter_candidates(candidates: list[dict], base_threshold: float) -> list[dict]:
     # 先做一轮低成本过滤，尽早把低置信候选裁掉，后续重排只处理更小集合。
+    # 这里允许直接返回空结果，因为“查不到明确匹配”比“返回一堆垃圾图”更可接受。
     if not candidates:
         return []
 
@@ -87,8 +95,12 @@ def filter_candidates(candidates: list[dict], base_threshold: float) -> list[dic
         for idx, candidate in enumerate(candidates)
         if idx <= elbow_index and candidate["embedding_score"] >= threshold
     ]
+    # 双重约束的意思是：
+    # 1. 先用手肘法限制候选范围
+    # 2. 再用动态阈值保证保留下来的每一项都不至于太弱
 
     if not filtered and s1 >= max(base_threshold, 0.60):
+        # 如果第一名很强，但前面的双重规则一个都没留下，就退回保底策略保留第一名。
         return [candidates[0]]
     return filtered
 
@@ -102,6 +114,7 @@ def compute_final_score(query: str, item: dict, embedding_score: float, query_mo
     duplicate_penalty = 0.15 if item.get("is_duplicate") else 0.0
 
     if query_mode == "ocr":
+        # OCR 查询更依赖可见文字，所以这里主动提高 ocr_score 权重，降低纯语义权重。
         final_score = (
             0.55 * embedding_score
             + 0.10 * summary_score
@@ -111,6 +124,7 @@ def compute_final_score(query: str, item: dict, embedding_score: float, query_mo
             - duplicate_penalty
         )
     else:
+        # 普通找图更看语义相关性，因此 embedding 与 summary 的权重要更高。
         final_score = (
             0.65 * embedding_score
             + 0.15 * summary_score

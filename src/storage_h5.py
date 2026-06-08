@@ -14,6 +14,7 @@ from utils import ensure_parent_dir
 
 def save_embeddings_h5(path: Path, rows: list[dict]) -> None:
     # embeddings 用 gzip level 1 压缩，优先兼顾空间占用和写入速度。
+    # 向量不进 JSON 的原因很现实：体积大、可读性差、每次写回都很重，JSON 更适合只存定位信息。
     ensure_parent_dir(path)
     string_dtype = h5py.string_dtype(encoding="utf-8")
 
@@ -42,6 +43,7 @@ def save_embeddings_h5(path: Path, rows: list[dict]) -> None:
 
 def load_embeddings_h5(path: Path) -> list[dict]:
     # 查询阶段真正要用的是“向量 + item 映射关系”，这里直接恢复成统一的行结构。
+    # 这样上层不需要知道 H5 的 dataset 细节，只需要按行处理即可。
     if not path.is_file():
         return []
 

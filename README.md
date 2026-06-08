@@ -121,6 +121,22 @@ embedding_model: qwen3-embedding:8b
 
 请在项目根目录下运行。
 
+### 0. 直接运行完整流程
+
+如果不带任何子命令：
+
+```bash
+python3 main.py
+```
+
+会默认直接执行完整流水线，等价于：
+
+```bash
+python3 main.py pipeline
+```
+
+运行过程中会使用 `tqdm` 显示阶段进度条、扫描图片进度条和 embedding 批处理进度条。
+
 ### 1. 扫描图片并生成描述
 
 ```bash

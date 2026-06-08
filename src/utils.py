@@ -37,6 +37,7 @@ def parse_scalar(value: str):
 
 def load_config(config_path: Path) -> dict:
     # 这里故意使用轻量解析而不是再引入 YAML 依赖，便于先把第一版本地流程跑通。
+    # 代价是它只支持当前这种简单 key:value 结构，不适合复杂嵌套配置。
     config_path = config_path.expanduser().resolve()
     if not config_path.is_file():
         raise FileNotFoundError(f"配置文件不存在: {config_path}")
@@ -111,6 +112,7 @@ def encode_image_base64(image_path: Path) -> str:
 
 def parse_json_content(content: str) -> dict:
     # VLM 实际返回时可能会夹杂额外文本，这里做一次兜底提取，减少解析脆弱性。
+    # 真正目标不是“完美解析任意文本”，而是尽量容忍模型偶发的不完全遵守格式。
     content = content.strip()
     try:
         return json.loads(content)
@@ -136,6 +138,7 @@ def tokenize_text(text: str) -> list[str]:
 
 def keyword_overlap_score(query: str, text: str) -> float:
     # 这是规则重排里的轻量文本信号，不求复杂，但要足够稳定和便宜。
+    # 这里先给“整句直接命中”最高分，再退回 token overlap，避免简单明确查询被低估。
     if not query or not text:
         return 0.0
 
