@@ -107,38 +107,60 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
     processed = 0
     skipped = 0
     failed = 0
+    pending_images = []
+    index_dirty = False
 
     image_paths = list_image_files(photos_dir)
     if limit is not None:
         image_paths = image_paths[:limit]
 
-    with tqdm(image_paths, desc="scan", unit="image") as progress:
-        for image_path in progress:
-            progress.set_postfix_str(image_path.name)
-            metadata = get_image_metadata(image_path)
-            relative_path = image_path.resolve().relative_to(Path(config["_project_root"])).as_posix()
-            existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
+    # 先做一轮轻量预扫描，把“不需要重新跑模型”的图片直接统计进已完成进度。
+    # 这样进度条会从真实完成位置起步，而不是每次都从 0 开始看起来像重跑全量。
+    for image_path in image_paths:
+        metadata = get_image_metadata(image_path)
+        relative_path = image_path.resolve().relative_to(Path(config["_project_root"])).as_posix()
+        existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
 
-            should_generate = (
-                force
-                or existing_item is None
-                or existing_item.get("sha256") != metadata["sha256"]
-                or not existing_item.get("description")
-                or not existing_item.get("summary")
-            )
-            # 这里的增量判断不是只看路径：
-            # 1. 路径相同但 sha 变化，说明图片内容变了，必须重生成
-            # 2. sha 相同但路径变了，说明图片只是移动/重命名，可复用旧语义
-            # 3. 字段缺失时也要补跑，否则索引会长期处于不完整状态
+        should_generate = (
+            force
+            or existing_item is None
+            or existing_item.get("sha256") != metadata["sha256"]
+            or not existing_item.get("description")
+            or not existing_item.get("summary")
+        )
+        # 这里的增量判断不是只看路径：
+        # 1. 路径相同但 sha 变化，说明图片内容变了，必须重生成
+        # 2. sha 相同但路径变了，说明图片只是移动/重命名，可复用旧语义
+        # 3. 字段缺失时也要补跑，否则索引会长期处于不完整状态
+
+        if should_generate:
+            pending_images.append((image_path, metadata, existing_item))
+            continue
+
+        skipped += 1
+        item = build_item(config, image_path, metadata, existing_item, None)
+        if not item["id"]:
+            item["id"] = next_item_id(index_data)
+        upsert_item(index_data, item)
+        by_path[item["relative_path"]] = item
+        by_sha[item["sha256"]] = item
+        index_dirty = True
+
+    if index_dirty:
+        save_index(index_path, index_data)
+
+    with tqdm(total=len(image_paths), initial=skipped, desc="scan", unit="image") as progress:
+        if not pending_images:
+            progress.set_postfix_str("all-up-to-date")
+
+        for image_path, metadata, existing_item in pending_images:
+            progress.set_postfix_str(image_path.name)
 
             caption = None
             try:
-                if should_generate:
-                    # 只有真正需要时才调用模型，这就是增量式设计的核心收益。
-                    caption = call_ollama_caption(config, image_path)
-                    processed += 1
-                else:
-                    skipped += 1
+                # 只有真正需要时才调用模型，这就是增量式设计的核心收益。
+                caption = call_ollama_caption(config, image_path)
+                processed += 1
 
                 item = build_item(config, image_path, metadata, existing_item, caption)
                 if not item["id"]:
@@ -158,6 +180,8 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
                 upsert_item(index_data, item)
                 # 失败也要回写索引，否则下一次排查时看不到哪张图坏了、为什么坏。
                 save_index(index_path, index_data)
+            finally:
+                progress.update(1)
 
     return {
         "processed": processed,

@@ -75,8 +75,11 @@ def build_embeddings(config: dict, batch_size: int = 8) -> dict:
         # summary_sha256 始终跟着当前 summary 更新，后续任何摘要改动都会触发重新向量化。
 
     batch_starts = list(range(0, len(pending_items), batch_size))
-    with tqdm(batch_starts, desc="embed", unit="batch") as progress:
-        for start in progress:
+    with tqdm(total=len(items), initial=reused, desc="embed", unit="item") as progress:
+        if not pending_items:
+            progress.set_postfix_str("all-reused")
+
+        for start in batch_starts:
             # embedding 接口天然适合批处理，这里按小批次走，兼顾吞吐和失败范围控制。
             batch_items = pending_items[start : start + batch_size]
             if batch_items:
@@ -93,6 +96,8 @@ def build_embeddings(config: dict, batch_size: int = 8) -> dict:
                     }
                 )
                 generated += 1
+            # embedding 进度条按图片数推进，而不是按 batch 数推进，显示更贴近真实完成度。
+            progress.update(len(batch_items))
 
     rows.sort(key=lambda row: row["item_id"])
     # H5 里的行顺序必须稳定，否则上一次记录的 embedding_row 会全部漂移，不利于调试和回表。
