@@ -21,7 +21,9 @@ def parse_scalar(value: str):
     value = value.strip()
     if not value:
         return ""
-    if (value.startswith('"') and value.endswith('"')) or (value.startswith("'") and value.endswith("'")):
+    if (value.startswith('"') and value.endswith('"')) or (
+        value.startswith("'") and value.endswith("'")
+    ):
         return value[1:-1]
     lowered = value.lower()
     if lowered == "true":
@@ -69,7 +71,9 @@ def load_config(config_path: Path) -> dict:
     # 否则当图片和索引目录位于 ai-engine 上一级时，relative_to() 会直接报错。
     photos_root = Path(config["photos_dir"]).resolve()
     data_root = Path(config["json_index_path"]).resolve().parent
-    repo_root = Path(os.path.commonpath([str(project_root), str(photos_root), str(data_root)]))
+    repo_root = Path(
+        os.path.commonpath([str(project_root), str(photos_root), str(data_root)])
+    )
 
     config["_project_root"] = str(project_root)
     config["_repo_root"] = str(repo_root)
@@ -84,7 +88,9 @@ def ensure_parent_dir(path: Path) -> None:
 def list_image_files(photos_dir: Path) -> list[Path]:
     # 统一在这里约束可处理的图片扩展名，后续扫描逻辑不再重复判断。
     return sorted(
-        path for path in photos_dir.rglob("*") if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
+        path
+        for path in photos_dir.rglob("*")
+        if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
     )
 
 

@@ -22,7 +22,9 @@ def load_faiss_id_map(path: Path) -> dict:
     return {int(row["faiss_id"]): row for row in rows}
 
 
-def query_album(config: dict, query: str, top_k: int | None = None, top_n: int | None = None) -> dict:
+def query_album(
+    config: dict, query: str, top_k: int | None = None, top_n: int | None = None
+) -> dict:
     # 这一层不关心图片生成逻辑，只负责“query -> recall -> rerank -> results”。
     index_data = load_index(Path(config["json_index_path"]), config)
     _, _, by_id = build_item_lookups(index_data)
@@ -33,10 +35,14 @@ def query_album(config: dict, query: str, top_k: int | None = None, top_n: int |
     # query/document 在 embedding 模型里并不对称，所以查询侧必须补 instruction 前缀。
     # 这里先做 query intent 粗分类，是为了让“找药名/发票”这类请求和“找海边/找蛋糕”走不同提示词。
     instruction = (
-        config["ocr_query_instruction"] if query_mode == "ocr" else config["photo_query_instruction"]
+        config["ocr_query_instruction"]
+        if query_mode == "ocr"
+        else config["photo_query_instruction"]
     )
     formatted_query = format_query(instruction, query)
-    query_embedding = np.asarray(call_ollama_embed(config, [formatted_query]), dtype="float32")
+    query_embedding = np.asarray(
+        call_ollama_embed(config, [formatted_query]), dtype="float32"
+    )
     faiss.normalize_L2(query_embedding)
 
     recall_size = int(top_k or config["top_k"])

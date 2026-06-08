@@ -9,8 +9,28 @@ import math
 from utils import clamp, keyword_overlap_score
 
 
-LOW_INFO_KEYWORDS = ("模糊", "遮挡", "纯色", "纯黑", "纯白", "看不清", "低清晰度", "无明显内容")
-OCR_HINT_KEYWORDS = ("药", "发票", "编号", "单据", "文字", "处方", "说明书", "菜单", "药名", "价格")
+LOW_INFO_KEYWORDS = (
+    "模糊",
+    "遮挡",
+    "纯色",
+    "纯黑",
+    "纯白",
+    "看不清",
+    "低清晰度",
+    "无明显内容",
+)
+OCR_HINT_KEYWORDS = (
+    "药",
+    "发票",
+    "编号",
+    "单据",
+    "文字",
+    "处方",
+    "说明书",
+    "菜单",
+    "药名",
+    "价格",
+)
 
 
 def infer_query_mode(query: str) -> str:
@@ -105,7 +125,9 @@ def filter_candidates(candidates: list[dict], base_threshold: float) -> list[dic
     return filtered
 
 
-def compute_final_score(query: str, item: dict, embedding_score: float, query_mode: str) -> tuple[float, dict]:
+def compute_final_score(
+    query: str, item: dict, embedding_score: float, query_mode: str
+) -> tuple[float, dict]:
     # 最终分数不是单一相似度，而是把语义、文本、质量和重复惩罚合成一个可解释分。
     summary_score = keyword_overlap_score(query, item.get("summary", ""))
     description_score = keyword_overlap_score(query, item.get("description", ""))
@@ -144,7 +166,9 @@ def compute_final_score(query: str, item: dict, embedding_score: float, query_mo
     }
 
 
-def rerank_candidates(query: str, candidates: list[dict], base_threshold: float, top_n: int) -> list[dict]:
+def rerank_candidates(
+    query: str, candidates: list[dict], base_threshold: float, top_n: int
+) -> list[dict]:
     # 这里默认返回给上层的是最终可展示结果，因此在这一层完成过滤、打分和排序。
     query_mode = infer_query_mode(query)
     filtered = filter_candidates(candidates, base_threshold)

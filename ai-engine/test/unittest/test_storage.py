@@ -18,7 +18,12 @@ class StorageJsonTest(unittest.TestCase):
         config = {"vlm_model": "vlm", "embedding_model": "embed"}
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "index.json"
-            data = {"version": 1, "vlm_model": "vlm", "embedding_model": "embed", "items": [{"id": "img_000001"}]}
+            data = {
+                "version": 1,
+                "vlm_model": "vlm",
+                "embedding_model": "embed",
+                "items": [{"id": "img_000001"}],
+            }
             save_index(path, data)
             loaded = load_index(path, config)
             self.assertEqual(loaded["items"][0]["id"], "img_000001")

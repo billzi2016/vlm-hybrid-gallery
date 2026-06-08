@@ -37,7 +37,9 @@ def save_embeddings_h5(path: Path, rows: list[dict]) -> None:
             compression_opts=1,
         )
         h5_file.create_dataset("ids", data=np.asarray(ids, dtype=string_dtype))
-        h5_file.create_dataset("relative_paths", data=np.asarray(relative_paths, dtype=string_dtype))
+        h5_file.create_dataset(
+            "relative_paths", data=np.asarray(relative_paths, dtype=string_dtype)
+        )
         h5_file.create_dataset("sha256s", data=np.asarray(sha256s, dtype=string_dtype))
 
 
@@ -49,12 +51,17 @@ def load_embeddings_h5(path: Path) -> list[dict]:
 
     with h5py.File(path, "r") as h5_file:
         embeddings = h5_file["embeddings"][:]
-        ids = [value.decode("utf-8") if isinstance(value, bytes) else str(value) for value in h5_file["ids"][:]]
+        ids = [
+            value.decode("utf-8") if isinstance(value, bytes) else str(value)
+            for value in h5_file["ids"][:]
+        ]
         relative_paths = [
-            value.decode("utf-8") if isinstance(value, bytes) else str(value) for value in h5_file["relative_paths"][:]
+            value.decode("utf-8") if isinstance(value, bytes) else str(value)
+            for value in h5_file["relative_paths"][:]
         ]
         sha256s = [
-            value.decode("utf-8") if isinstance(value, bytes) else str(value) for value in h5_file["sha256s"][:]
+            value.decode("utf-8") if isinstance(value, bytes) else str(value)
+            for value in h5_file["sha256s"][:]
         ]
 
     rows = []

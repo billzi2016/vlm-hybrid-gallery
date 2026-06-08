@@ -65,9 +65,7 @@ def call_ollama(model: str, image_b64: str) -> dict:
 
 
 def parse_model_content(response_json: dict) -> dict:
-    content = (
-        response_json.get("message", {}).get("content", "").strip()
-    )
+    content = response_json.get("message", {}).get("content", "").strip()
     if not content:
         raise ValueError("模型没有返回内容。")
 

@@ -34,21 +34,37 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", required=False)
 
-    scan_parser = subparsers.add_parser("scan", help="Scan photos and generate captions.")
-    scan_parser.add_argument("--force", action="store_true", help="Regenerate captions for all images.")
-    scan_parser.add_argument("--limit", type=int, default=None, help="Limit number of images to process.")
+    scan_parser = subparsers.add_parser(
+        "scan", help="Scan photos and generate captions."
+    )
+    scan_parser.add_argument(
+        "--force", action="store_true", help="Regenerate captions for all images."
+    )
+    scan_parser.add_argument(
+        "--limit", type=int, default=None, help="Limit number of images to process."
+    )
 
     subparsers.add_parser("embed", help="Build or refresh summary embeddings.")
     subparsers.add_parser("index", help="Build or refresh the FAISS index.")
 
     query_parser = subparsers.add_parser("query", help="Search the smart album.")
     query_parser.add_argument("text", help="Natural language query.")
-    query_parser.add_argument("--top-k", type=int, default=None, help="FAISS recall size.")
-    query_parser.add_argument("--top-n", type=int, default=None, help="Number of final results.")
+    query_parser.add_argument(
+        "--top-k", type=int, default=None, help="FAISS recall size."
+    )
+    query_parser.add_argument(
+        "--top-n", type=int, default=None, help="Number of final results."
+    )
 
-    pipeline_parser = subparsers.add_parser("pipeline", help="Run scan, embed and index in sequence.")
-    pipeline_parser.add_argument("--force", action="store_true", help="Regenerate captions for all images.")
-    pipeline_parser.add_argument("--limit", type=int, default=None, help="Limit number of images to process.")
+    pipeline_parser = subparsers.add_parser(
+        "pipeline", help="Run scan, embed and index in sequence."
+    )
+    pipeline_parser.add_argument(
+        "--force", action="store_true", help="Regenerate captions for all images."
+    )
+    pipeline_parser.add_argument(
+        "--limit", type=int, default=None, help="Limit number of images to process."
+    )
 
     return parser
 
@@ -89,14 +105,23 @@ def main() -> int:
         return 0
 
     if command == "query":
-        result = query_album(config, query=args.text, top_k=args.top_k, top_n=args.top_n)
+        result = query_album(
+            config, query=args.text, top_k=args.top_k, top_n=args.top_n
+        )
         print_query_result(result)
         return 0
 
     if command == "pipeline":
         # 无参数运行时默认走完整流水线，并用阶段级进度条提示当前执行位置。
         steps = [
-            ("scan", lambda: scan_and_caption(config, force=getattr(args, "force", False), limit=getattr(args, "limit", None))),
+            (
+                "scan",
+                lambda: scan_and_caption(
+                    config,
+                    force=getattr(args, "force", False),
+                    limit=getattr(args, "limit", None),
+                ),
+            ),
             ("embed", lambda: build_embeddings(config)),
             ("index", lambda: build_faiss_index(config)),
         ]
