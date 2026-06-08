@@ -2,11 +2,11 @@
 
 ## 1. 目标
 
-构建一个本地“智能相册”系统，对 `photos/` 目录中的图片进行自动理解、摘要、向量化和快速检索。系统应支持增量更新，避免对已处理图片重复生成描述、摘要和向量。
+构建一个本地“智能相册”系统，对上一级 `photos/` 目录中的图片进行自动理解、摘要、向量化和快速检索。系统应支持增量更新，避免对已处理图片重复生成描述、摘要和向量。
 
 ## 2. 核心能力
 
-- 扫描 `photos/` 下的图片文件。
+- 扫描上一级 `photos/` 下的图片文件。
 - 使用 `VLM` 对图片生成描述和摘要。
 - 将图片元数据、描述、摘要保存到可增量更新的 `JSON` 文件。
 - 对摘要使用 `embedding` 模型生成向量。
@@ -38,22 +38,22 @@
 
 输入：
 
-- 图片目录：`photos/`
+- 图片目录：`../photos/`
 - 用户查询文本
 
 输出：
 
-- 图片元数据与语义信息：`data/photo_index.json`
-- 摘要向量文件：`data/summary_embeddings.h5`
-- FAISS 索引文件：`data/summary_embeddings.faiss`
-- 可选的映射文件：`data/faiss_id_map.json`
-- 统一配置文件：`config.yaml`
+- 图片元数据与语义信息：`../data/photo_index.json`
+- 摘要向量文件：`../data/summary_embeddings.h5`
+- FAISS 索引文件：`../data/summary_embeddings.faiss`
+- 可选的映射文件：`../data/faiss_id_map.json`
+- 统一配置文件：`ai-engine/config.yaml`
 
 ## 5. 数据流程
 
 ### 5.1 首次构建
 
-1. 扫描 `photos/` 中全部图片。
+1. 扫描上一级 `photos/` 中全部图片。
 2. 为每张图片生成稳定标识。
 3. 检查 `photo_index.json` 中是否已存在该图片记录。
 4. 不存在则调用 `VLM` 生成：
@@ -66,7 +66,7 @@
 
 ### 5.2 增量更新
 
-1. 再次扫描 `photos/`。
+1. 再次扫描上一级 `photos/`。
 2. 对每张图片计算稳定标识和变更指纹。
 3. 如果图片已存在且内容未变，不重新生成描述和摘要。
 4. 如果图片新增或内容变化，仅对该图片重新生成描述、摘要与向量。
@@ -103,7 +103,7 @@
   "items": [
     {
       "id": "img_000001",
-      "relative_path": "photos/IMG_3316.JPG",
+      "relative_path": "../photos/IMG_3316.JPG",
       "file_name": "IMG_3316.JPG",
       "file_size": 1234567,
       "mtime": 1760000000,
@@ -215,7 +215,7 @@ Query: 找包含阿莫西林的照片
 
 ## 11.1 配置文件约定
 
-建议在项目根目录使用 `config.yaml`，至少包含以下字段：
+建议在 `ai-engine/` 目录使用 `config.yaml`，至少包含以下字段：
 
 - `vlm_model`: `qwen3.6:35b`
 - `embedding_model`: `qwen3-embedding:8b`
@@ -438,7 +438,7 @@ final_score =
 
 后续正式程序的单元测试目录统一放在：
 
-- `test/unittest/`
+- `ai-engine/test/unittest/`
 
 这个目录用于测试 PRD 对应的正式实现模块，例如：
 

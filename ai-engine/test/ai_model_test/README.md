@@ -11,22 +11,22 @@
 ## 目录说明
 
 - 脚本路径：`test/ai_model_test/test_vlm.py`
-- 图片目录：`photos/`
+- 图片目录：`../photos/`
 
 ## 使用相对路径测试
 
-请在项目根目录下运行。
+请先进入 `ai-engine/` 目录再运行。
 
 示例：
 
 ```bash
-python3 test/ai_model_test/test_vlm.py photos/IMG_3316.JPG
+python3 test/ai_model_test/test_vlm.py ../photos/IMG_3316.JPG
 ```
 
-这里的 `photos/IMG_3316.JPG` 是项目里真实存在的一张图片，使用的是相对路径。
+这里的 `../photos/IMG_3316.JPG` 是上一级目录中真实存在的一张图片，使用的是相对路径。
 
 ```bash
-python3 test/ai_model_test/test_vlm.py photos/IMG_3316.JPG
+python3 test/ai_model_test/test_vlm.py ../photos/IMG_3316.JPG
 ```
 
 ## 指定模型
@@ -34,14 +34,14 @@ python3 test/ai_model_test/test_vlm.py photos/IMG_3316.JPG
 默认模型是 `qwen3.6:35b`，也可以手动指定：
 
 ```bash
-python3 test/ai_model_test/test_vlm.py photos/IMG_3316.JPG --model qwen3.6:35b
+python3 test/ai_model_test/test_vlm.py ../photos/IMG_3316.JPG --model qwen3.6:35b
 ```
 
 ## 运行前提
 
 - 本地已安装并启动 `ollama`
 - 本地已拉取模型 `qwen3.6:35b`
-- 图片文件放在项目内的 `photos/` 目录下
+- 图片文件放在上一级目录的 `photos/` 目录下
 
 ## 输出效果
 

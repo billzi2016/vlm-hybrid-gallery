@@ -1,9 +1,9 @@
 # Smart album config
-photos_dir: photos
-json_index_path: data/photo_index.json
-h5_embeddings_path: data/summary_embeddings.h5
-faiss_index_path: data/summary_embeddings.faiss
-faiss_id_map_path: data/faiss_id_map.json
+photos_dir: ../photos
+json_index_path: ../data/photo_index.json
+h5_embeddings_path: ../data/summary_embeddings.h5
+faiss_index_path: ../data/summary_embeddings.faiss
+faiss_id_map_path: ../data/faiss_id_map.json
 vlm_model: qwen3.6:35b
 embedding_model: qwen3-embedding:8b
 photo_query_instruction: "Given a photo search query, retrieve relevant photo summaries that answer the query."

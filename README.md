@@ -1,283 +1,176 @@
-# 智能相册项目说明
+# VLM Hybrid Gallery
 
-这是一个本地“智能相册”项目，用来对 `photos/` 目录中的图片做增量式理解、向量化和检索。
+这是当前 GitHub 仓库的总说明文件。
 
-项目当前采用两类模型：
+这个项目分成两层：
 
-- `qwen3.6:35b`
-  - 用于图片理解
-  - 生成 `description`、`summary`、`ocr_text`
-- `qwen3-embedding:8b`
-  - 用于把摘要或查询文本转成向量
-  - 配合 `FAISS` 做相似检索
+1. `ai-engine/`
+   - 负责图片理解、摘要生成、embedding、FAISS 索引和 AI 搜索
+2. Django Web
+   - 计划直接在仓库根目录构建
+   - 负责网页展示、AI 搜索交互、构建索引按钮和进度条
 
-## 项目目标
+## 仓库结构
 
-整条链路分成 4 步：
-
-1. 扫描 `photos/` 目录中的图片
-2. 用 `VLM` 为图片生成描述、摘要和 OCR 文本
-3. 将摘要转成向量并保存到 `H5`
-4. 用 `FAISS` 建立索引，支持自然语言查询
-
-这个项目是增量式的：
-
-- 已处理且未变化的图片不会重复生成描述和摘要
-- 已处理且摘要未变化的图片不会重复生成 embedding
-
-## 目录结构
-
-当前项目的主要结构如下：
+当前/规划中的关键结构如下：
 
 ```text
 .
-├── main.py
-├── config.yaml
+├── manage.py
 ├── README.md
-├── PRD_smart_album.md
-├── project_tree.md
+├── .gitignore
 ├── photos/
 ├── data/
-├── src/
-├── test/
-│   ├── ai_model_test/
-│   └── unittest/
-└── .gitignore
+├── ai-engine/
+├── config/
+├── web/
+├── django_prd.md
+└── django_project_tree.md
 ```
 
-各目录和文件作用：
+其中：
 
-- `main.py`
-  - 命令行入口
-- `config.yaml`
-  - 项目配置
-  - 包括模型名、路径、检索参数
+- `manage.py`
+  - Django 管理入口
 - `photos/`
-  - 需要处理的图片目录
+  - 原始图片目录
 - `data/`
-  - 生成的 JSON / H5 / FAISS 文件输出目录
-- `src/`
-  - 正式程序代码
-- `test/ai_model_test/`
-  - 模型能力测试脚本
-- `test/unittest/`
-  - 正式程序的单元测试
-- `PRD_smart_album.md`
-  - 项目产品设计说明
-- `project_tree.md`
-  - 预期项目结构说明
+  - 生成的索引、向量和 FAISS 文件
+- `ai-engine/`
+  - AI 引擎目录
+- `config/`
+  - Django 项目配置
+- `web/`
+  - Django app
 
-## 依赖环境
+## 两部分职责
 
-你当前使用的是 `conda base` 环境，不需要创建新的虚拟环境。
+### 1. ai-engine
 
-项目依赖：
+`ai-engine/` 负责：
 
-- `ollama`
-- `qwen3.6:35b`
-- `qwen3-embedding:8b`
-- `h5py`
-- `faiss`
-- `Pillow`
+- 扫描图片
+- 生成图片描述、摘要、OCR
+- 把摘要转成 embedding
+- 构建 FAISS 索引
+- 执行 AI 搜索
 
-运行前请确认：
+当前引擎已经按模块拆好：
 
-- `ollama` 已启动
-- 本地已拉取模型：
-  - `qwen3.6:35b`
-  - `qwen3-embedding:8b`
+- `scan_and_caption.py`
+- `build_embeddings.py`
+- `build_faiss_index.py`
+- `query_album.py`
+- `rerank.py`
 
-## 配置文件
+### 2. Django Web
 
-项目配置文件是：
+根目录的 Django Web 负责：
 
-```text
-config.yaml
-```
+- 展示全部图片
+- 提供 AI 智能搜索页面
+- 提供 `构建索引` 按钮
+- 显示每一步构建进度条
+- 在右上角显示 `Ollama Health`
+- 支持点击图片后放大预览并查看详细信息
 
-当前关键字段包括：
+## 页面规划
 
-- `photos_dir`
-- `json_index_path`
-- `h5_embeddings_path`
-- `faiss_index_path`
-- `faiss_id_map_path`
-- `vlm_model`
-- `embedding_model`
-- `photo_query_instruction`
-- `ocr_query_instruction`
-- `top_k`
-- `top_n`
-- `base_threshold`
+首页进入后至少包含两个标签：
 
-如果要换模型，主要改这里：
+1. `全部图片`
+2. `AI 智能搜索`
 
-```yaml
-vlm_model: qwen3.6:35b
-embedding_model: qwen3-embedding:8b
-```
+页面右上角建议包含：
 
-## 运行方式
+- `Ollama Health`
+- `构建索引` 按钮
 
-请在项目根目录下运行。
+每张图片卡片还应支持：
 
-### 0. 直接运行完整流程
+- 点击后打开大图预览
+- 背景自动变深
+- 展示名称、元信息、摘要、描述、OCR 文本和 `sha256`
 
-如果不带任何子命令：
+## Ollama Health
 
-```bash
-python3 main.py
-```
+Web 页面右上角应显示 Ollama 服务状态：
 
-会默认直接执行完整流水线，等价于：
+- `checking`
+- `healthy`
+- `unhealthy`
 
-```bash
-python3 main.py pipeline
-```
+这个状态用于快速判断：
 
-运行过程中会使用 `tqdm` 显示阶段进度条、扫描图片进度条和 embedding 批处理进度条。
+- 本地 Ollama 是否在线
+- AI 搜索和构建索引是否具备运行条件
 
-### 1. 扫描图片并生成描述
+## Bootstrap 5
 
-```bash
-python3 main.py scan
-```
+Web 端统一使用 Bootstrap 5。
 
-如果只想先小范围测试：
+重点使用：
 
-```bash
-python3 main.py scan --limit 2
-```
+- 标签页
+- 网格布局
+- 卡片
+- 按钮
+- 进度条
+- 状态徽标
+- Modal
 
-如果要强制重新生成所有图片描述：
+实现上尽量优先使用现成套件，而不是自己手写复杂 UI 机制。
 
-```bash
-python3 main.py scan --force
-```
+优先建议：
 
-### 2. 构建摘要 embedding
+- `django-bootstrap5`
+- Bootstrap 5 Tabs / Modal / Progress
+- `htmx`
 
-```bash
-python3 main.py embed
-```
+## Django Ninja
 
-### 3. 构建 FAISS 索引
+Web API 统一建议使用 Django Ninja。
 
-```bash
-python3 main.py index
-```
+核心接口包括：
 
-### 4. 查询图片
+- 图片列表
+- AI 搜索
+- 创建构建索引任务
+- 查询构建任务进度
+- 查询 Ollama Health
 
-```bash
-python3 main.py query "找有药盒的照片"
-```
+这些接口默认面向仓库根目录的数据：
 
-也可以查询文字型内容：
+- `photos/`
+- `data/`
 
-```bash
-python3 main.py query "找包含阿莫西林的照片"
-```
+其中构建索引任务状态建议返回：
 
-### 5. 一次跑完整流水线
+- 百分比
+- 当前进度值
+- 总量
+- `ETA`
 
-```bash
-python3 main.py pipeline
-```
+## 文档说明
 
-如果只先测少量图片：
+目前与 Django 规划相关的文档有：
 
-```bash
-python3 main.py pipeline --limit 2
-```
+- [django_prd.md](/Users/bizi/Desktop/GitHub/vlm-hybrid-gallery/django_prd.md)
+- [django_project_tree.md](/Users/bizi/Desktop/GitHub/vlm-hybrid-gallery/django_project_tree.md)
 
-## 输出文件
+AI 引擎子目录说明在：
 
-处理后会在 `data/` 下生成这些文件：
+- [README.md](/Users/bizi/Desktop/GitHub/vlm-hybrid-gallery/ai-engine/README.md)
 
-- `photo_index.json`
-  - 图片主索引
-  - 保存描述、摘要、OCR、文件信息、向量定位信息
-- `summary_embeddings.h5`
-  - 摘要向量文件
-- `summary_embeddings.faiss`
-  - FAISS 索引文件
-- `faiss_id_map.json`
-  - FAISS id 到图片记录的映射
+## 后续开发顺序
 
-## 检索策略
+建议后续按这个顺序推进：
 
-当前检索分两层：
-
-1. 召回层
-  - 用 `qwen3-embedding:8b` 把用户查询转成向量
-  - 用 `FAISS` 做相似召回
-
-2. 重排层
-  - 不再额外调用大模型
-  - 只做本地规则重排
-  - 结合：
-    - embedding 分数
-    - summary 关键词重合
-    - OCR 命中
-    - 图片质量分
-    - 重复图惩罚
-
-另外还会结合：
-
-- 手肘法动态截断
-- 动态阈值过滤
-- 低置信度空结果返回
-
-## 测试
-
-### 1. 模型测试脚本
-
-目录：
-
-```text
-test/ai_model_test/
-```
-
-包括：
-
-- `test_vlm.py`
-  - 用于测试图片理解
-- `test_embedding.py`
-  - 用于测试 query/document embedding 差异
-
-### 2. 单元测试
-
-目录：
-
-```text
-test/unittest/
-```
-
-运行方式：
-
-```bash
-python3 -m unittest discover -s test/unittest -p 'test_*.py'
-```
-
-## 注意事项
-
-- `photos/` 已被 `.gitignore` 忽略
-- `photos/` 中的图片可能涉及版权，不应提交到版本库
-- 第一次运行会生成 `data/` 下的索引和向量文件
-- 当前项目已经实现了第一版骨架，但真实效果仍取决于：
-  - 图片质量
-  - VLM 摘要质量
-  - embedding 召回表现
-  - rerank 规则质量
-
-## 建议联调顺序
-
-如果你要做真实联调，建议按这个顺序跑：
-
-```bash
-python3 main.py scan --limit 2
-python3 main.py embed
-python3 main.py index
-python3 main.py query "找你想测试的内容"
-```
+1. 在根目录创建 Django 工程
+2. 创建 `web` app
+3. 接入 Bootstrap 5
+4. 做 `全部图片` 页面
+5. 做 `AI 智能搜索` 页面
+6. 做 `构建索引` 按钮和三段进度条
+7. 加上右上角 `Ollama Health`
+8. 用 Django Ninja 接通 API
