@@ -1,0 +1,156 @@
+"""图片扫描与语义生成。
+
+负责扫描 photos 目录、做增量判断，并在需要时调用 VLM 生成 description、
+summary 和 OCR 文本，然后回写到主 JSON 索引。
+"""
+
+import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from storage_json import build_item_lookups, load_index, next_item_id, save_index, upsert_item
+from utils import encode_image_base64, get_image_metadata, list_image_files, parse_json_content, sha256_text
+
+
+def build_prompt() -> str:
+    # 这里把输出强约束成 JSON，是为了降低后续解析的不确定性。
+    return (
+        "请严格返回 JSON，不要输出 JSON 以外的任何内容。"
+        'JSON 结构必须是：{"description":"...","ocr_text":"...","summary":"..."}。'
+        "要求如下："
+        "1. description：准确描述图片主要内容。"
+        "2. ocr_text：只输出图片中能看见的文字；如果没有文字，返回空字符串。"
+        "3. summary：基于图片内容生成一段不超过200个中文字符的摘要。"
+    )
+
+
+def call_ollama_caption(config: dict, image_path: Path) -> dict:
+    # 每张图都走同一套接口封装，后续替换模型或补重试策略时改这一处即可。
+    payload = {
+        "model": config["vlm_model"],
+        "stream": False,
+        "messages": [
+            {
+                "role": "user",
+                "content": build_prompt(),
+                "images": [encode_image_base64(image_path)],
+            }
+        ],
+    }
+    request = urllib.request.Request(
+        f"{config['ollama_base_url']}/api/chat",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=int(config["caption_timeout_seconds"])) as response:
+        response_json = json.loads(response.read().decode("utf-8"))
+
+    content = response_json.get("message", {}).get("content", "").strip()
+    if not content:
+        raise ValueError("VLM 没有返回内容。")
+    return parse_json_content(content)
+
+
+def build_item(config: dict, image_path: Path, metadata: dict, existing_item: dict | None, caption: dict | None) -> dict:
+    # 统一把图片物理信息、语义信息、向量定位信息收束成一个 item 结构。
+    project_root = Path(config["_project_root"])
+    relative_path = image_path.resolve().relative_to(project_root).as_posix()
+    item_id = existing_item["id"] if existing_item else None
+    description = existing_item.get("description", "") if existing_item else ""
+    ocr_text = existing_item.get("ocr_text", "") if existing_item else ""
+    summary = existing_item.get("summary", "") if existing_item else ""
+    status = existing_item.get("status", "ready") if existing_item else "ready"
+    error_message = ""
+
+    if caption is not None:
+        description = str(caption.get("description", "")).strip()
+        ocr_text = str(caption.get("ocr_text", "")).strip()
+        summary = str(caption.get("summary", "")).strip()
+        status = "ready"
+
+    if not item_id:
+        item_id = ""
+
+    return {
+        "id": item_id,
+        "relative_path": relative_path,
+        "file_name": metadata["file_name"],
+        "file_size": metadata["file_size"],
+        "mtime": metadata["mtime"],
+        "sha256": metadata["sha256"],
+        "width": metadata["width"],
+        "height": metadata["height"],
+        "description": description,
+        "summary": summary,
+        "summary_sha256": sha256_text(summary) if summary else "",
+        "ocr_text": ocr_text,
+        "tags": existing_item.get("tags", []) if existing_item else [],
+        "embedding_row": existing_item.get("embedding_row") if existing_item else None,
+        "faiss_id": existing_item.get("faiss_id") if existing_item else None,
+        "status": status,
+        "error_message": error_message,
+    }
+
+
+def scan_and_caption(config: dict, force: bool = False, limit: int | None = None) -> dict:
+    # 这是第一阶段主流程：只对新增、变更或缺字段的图片调用 VLM，避免重复花时间。
+    photos_dir = Path(config["photos_dir"])
+    index_path = Path(config["json_index_path"])
+    index_data = load_index(index_path, config)
+    by_path, by_sha, _ = build_item_lookups(index_data)
+
+    processed = 0
+    skipped = 0
+    failed = 0
+
+    image_paths = list_image_files(photos_dir)
+    if limit is not None:
+        image_paths = image_paths[:limit]
+
+    for image_path in image_paths:
+        metadata = get_image_metadata(image_path)
+        relative_path = image_path.resolve().relative_to(Path(config["_project_root"])).as_posix()
+        existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
+
+        should_generate = (
+            force
+            or existing_item is None
+            or existing_item.get("sha256") != metadata["sha256"]
+            or not existing_item.get("description")
+            or not existing_item.get("summary")
+        )
+
+        caption = None
+        try:
+            if should_generate:
+                # 只有真正需要时才调用模型，这就是增量式设计的核心收益。
+                caption = call_ollama_caption(config, image_path)
+                processed += 1
+            else:
+                skipped += 1
+
+            item = build_item(config, image_path, metadata, existing_item, caption)
+            if not item["id"]:
+                item["id"] = next_item_id(index_data)
+            upsert_item(index_data, item)
+            save_index(index_path, index_data)
+            by_path[item["relative_path"]] = item
+            by_sha[item["sha256"]] = item
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            failed += 1
+            item = build_item(config, image_path, metadata, existing_item, None)
+            if not item["id"]:
+                item["id"] = next_item_id(index_data)
+            item["status"] = "failed"
+            item["error_message"] = str(exc)
+            upsert_item(index_data, item)
+            save_index(index_path, index_data)
+
+    return {
+        "processed": processed,
+        "skipped": skipped,
+        "failed": failed,
+        "total_seen": len(image_paths),
+    }

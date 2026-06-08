@@ -8,7 +8,9 @@ import urllib.request
 
 DEFAULT_MODEL = "qwen3-embedding:8b"
 OLLAMA_URL = "http://127.0.0.1:11434/api/embed"
-SENTENCES = [
+QUERY_TASK = "Given a photo search query, retrieve relevant photo summaries that answer the query."
+QUERY_TEXT = "找和多模态模型、图像理解相关的内容"
+DOCUMENTS = [
     "今天天气很好，适合去公园散步。",
     "阳光不错，很适合外出走走。",
     "我喜欢研究多模态模型和图像理解。",
@@ -43,9 +45,16 @@ def cosine_similarity(vec1: list[float], vec2: list[float]) -> float:
     return dot_product / (norm1 * norm2)
 
 
+def format_query(task: str, query: str) -> str:
+    return f"Instruct: {task}\nQuery: {query}"
+
+
 def main() -> int:
+    formatted_query = format_query(QUERY_TASK, QUERY_TEXT)
+    input_texts = [formatted_query] + DOCUMENTS
+
     try:
-        response_json = call_ollama(DEFAULT_MODEL, SENTENCES)
+        response_json = call_ollama(DEFAULT_MODEL, input_texts)
         embeddings = response_json.get("embeddings", [])
     except urllib.error.URLError as exc:
         print(f"错误：无法连接到 Ollama：{exc}", file=sys.stderr)
@@ -57,33 +66,37 @@ def main() -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
-    if len(embeddings) != len(SENTENCES):
+    if len(embeddings) != len(input_texts):
         print("错误：返回的向量数量与输入文本数量不一致。", file=sys.stderr)
         return 1
 
+    query_embedding = embeddings[0]
+    document_embeddings = embeddings[1:]
+
     print(f"模型: {DEFAULT_MODEL}")
-    print(f"文本数量: {len(SENTENCES)}")
+    print(f"文本数量: {len(input_texts)}")
     print(f"向量维度: {len(embeddings[0]) if embeddings else 0}")
     print()
 
-    print("测试文本:")
-    for index, sentence in enumerate(SENTENCES, start=1):
-        print(f"{index}. {sentence}")
+    print("Query 侧输入（带前缀）:")
+    print(formatted_query)
+    print()
+
+    print("Document 侧输入（原始文本，不加前缀）:")
+    for index, document in enumerate(DOCUMENTS, start=1):
+        print(f"{index}. {document}")
     print()
 
     similarities = []
-    for i in range(len(SENTENCES)):
-        for j in range(i + 1, len(SENTENCES)):
-            score = cosine_similarity(embeddings[i], embeddings[j])
-            similarities.append((score, i, j))
-
+    for index, document_embedding in enumerate(document_embeddings):
+        score = cosine_similarity(query_embedding, document_embedding)
+        similarities.append((score, index))
     similarities.sort(reverse=True)
 
-    print("两两相似度（从高到低）:")
-    for score, i, j in similarities:
-        print(f"{i + 1} <-> {j + 1}: {score:.4f}")
-        print(f"  A: {SENTENCES[i]}")
-        print(f"  B: {SENTENCES[j]}")
+    print("Query 与各个 Document 的相似度（从高到低）:")
+    for rank, (score, index) in enumerate(similarities, start=1):
+        print(f"{rank}. score={score:.4f}")
+        print(f"   Document: {DOCUMENTS[index]}")
 
     return 0
 

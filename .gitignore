@@ -1,2 +1,10 @@
 # photos/ 目录包含可能受版权保护的图片，不提交到版本库
 photos/
+
+# data/ 目录保存本地生成的索引、向量和检索文件，不提交到版本库
+data/
+
+# macOS 和 Python 运行时生成的本地文件，不提交到版本库
+.DS_Store
+__pycache__/
+*.pyc
