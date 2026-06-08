@@ -7,6 +7,7 @@
 import base64
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -62,7 +63,16 @@ def load_config(config_path: Path) -> dict:
     ):
         config[key] = str((project_root / str(config[key])).resolve())
 
+    # 这里需要同时保留两个根路径概念：
+    # 1. _project_root: 当前 ai-engine 目录
+    # 2. _repo_root: 真正的仓库根目录，用于把 photos/、data/ 等路径统一成稳定相对路径
+    # 否则当图片和索引目录位于 ai-engine 上一级时，relative_to() 会直接报错。
+    photos_root = Path(config["photos_dir"]).resolve()
+    data_root = Path(config["json_index_path"]).resolve().parent
+    repo_root = Path(os.path.commonpath([str(project_root), str(photos_root), str(data_root)]))
+
     config["_project_root"] = str(project_root)
+    config["_repo_root"] = str(repo_root)
     config["_config_path"] = str(config_path)
     return config
 

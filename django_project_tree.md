@@ -11,6 +11,13 @@
 ├── .gitignore
 ├── photos/
 ├── data/
+├── test/
+│   └── unittest/
+│       ├── test_views.py
+│       ├── test_api.py
+│       ├── test_index_tasks.py
+│       ├── test_search.py
+│       └── test_ollama_health.py
 ├── ai-engine/
 │   ├── main.py
 │   ├── config.yaml
@@ -57,11 +64,6 @@
 │   │       │   ├── search.js
 │   │       │   └── index_build.js
 │   │       └── images/
-│   └── tests/
-│       ├── __init__.py
-│       ├── test_views.py
-│       ├── test_api.py
-│       └── test_services.py
 ├── django_prd.md
 ├── django_project_tree.md
 └── db.sqlite3
@@ -71,6 +73,8 @@
 
 - `manage.py`
   - Django 管理入口
+- `test/unittest/`
+  - Django/Web 层单元测试目录
 - `config/`
   - Django 项目配置
 - `web/`

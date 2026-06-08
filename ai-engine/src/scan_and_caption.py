@@ -58,8 +58,8 @@ def call_ollama_caption(config: dict, image_path: Path) -> dict:
 def build_item(config: dict, image_path: Path, metadata: dict, existing_item: dict | None, caption: dict | None) -> dict:
     # 统一把图片物理信息、语义信息、向量定位信息收束成一个 item 结构。
     # 无论是首次生成、增量更新还是失败回写，最终都收敛到同一个 item 结构，后续模块就不用分支判断来源。
-    project_root = Path(config["_project_root"])
-    relative_path = image_path.resolve().relative_to(project_root).as_posix()
+    repo_root = Path(config["_repo_root"])
+    relative_path = image_path.resolve().relative_to(repo_root).as_posix()
     item_id = existing_item["id"] if existing_item else None
     description = existing_item.get("description", "") if existing_item else ""
     ocr_text = existing_item.get("ocr_text", "") if existing_item else ""
@@ -118,7 +118,7 @@ def scan_and_caption(config: dict, force: bool = False, limit: int | None = None
     # 这样进度条会从真实完成位置起步，而不是每次都从 0 开始看起来像重跑全量。
     for image_path in image_paths:
         metadata = get_image_metadata(image_path)
-        relative_path = image_path.resolve().relative_to(Path(config["_project_root"])).as_posix()
+        relative_path = image_path.resolve().relative_to(Path(config["_repo_root"])).as_posix()
         existing_item = by_path.get(relative_path) or by_sha.get(metadata["sha256"])
 
         should_generate = (

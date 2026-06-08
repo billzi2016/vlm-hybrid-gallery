@@ -492,7 +492,28 @@ Django Web 端不重写 AI 引擎算法。
 - WebSocket
 - 复杂后台管理
 
-## 16. 成功标准
+## 16. 测试目录规划
+
+除了 `ai-engine/test/unittest/` 之外，根目录还需要单独保留 Django/Web 层测试目录：
+
+- `test/unittest/`
+
+职责区分如下：
+
+- `ai-engine/test/unittest/`
+  - AI 引擎层单元测试
+- `test/unittest/`
+  - Django 页面层、Django Ninja API、任务状态接口、前后端交互相关测试
+
+后续 Django 实现完成后，建议这里至少包含：
+
+- 页面视图测试
+- API 测试
+- 构建索引任务状态测试
+- Ollama Health 接口测试
+- 搜索接口测试
+
+## 17. 成功标准
 
 - 用户能在网页里浏览全部图片
 - 用户能通过提示词搜索图片
@@ -500,6 +521,6 @@ Django Web 端不重写 AI 引擎算法。
 - 页面能看到每一步进度条
 - 页面整体风格统一，使用 Bootstrap 5
 
-## 17. 一句话版本
+## 18. 一句话版本
 
 这是一个基于 `Django + Django Ninja + Bootstrap 5` 的相册网页层，提供“全部图片浏览”“AI 智能搜索”“构建索引进度展示”三项核心能力，并复用现有 `ai-engine` 作为底层 AI 能力引擎。

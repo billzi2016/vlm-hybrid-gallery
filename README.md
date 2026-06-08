@@ -38,6 +38,8 @@
   - 生成的索引、向量和 FAISS 文件
 - `ai-engine/`
   - AI 引擎目录
+- `test/unittest/`
+  - Django/Web 层单元测试目录
 - `config/`
   - Django 项目配置
 - `web/`
@@ -161,6 +163,13 @@ Web API 统一建议使用 Django Ninja。
 AI 引擎子目录说明在：
 
 - [README.md](/Users/bizi/Desktop/GitHub/vlm-hybrid-gallery/ai-engine/README.md)
+
+测试目录分层如下：
+
+- `test/unittest/`
+  - Django/Web 层测试
+- `ai-engine/test/unittest/`
+  - AI 引擎层测试
 
 ## 后续开发顺序
 
